@@ -1,6 +1,10 @@
+
 package org.Api_Inventario.Seguridad.Servicios;
 
+import org.Api_Inventario.Modelos.Cliente;
+import org.Api_Inventario.Repositorios.IClienteRepositorio;
 import org.Api_Inventario.Seguridad.Modelos.Persona;
+import org.Api_Inventario.Seguridad.Modelos.Rol;
 import org.Api_Inventario.Seguridad.Modelos.Usuario;
 import org.Api_Inventario.Seguridad.Repositorio.PersonaRepositorio;
 import org.Api_Inventario.Seguridad.Repositorio.UsuarioRepositorio;
@@ -20,11 +24,17 @@ import java.time.LocalDateTime;
 @Service
 public class UsuarioService {
 
+    private static final Integer ESTADO_PERSONA_ACTIVO = 1;
+    private static final Integer ESTADO_USUARIO_ACTIVO = 3;
+
     @Autowired
     private UsuarioRepositorio userRepository;
 
     @Autowired
     private PersonaRepositorio personaRepositorio;
+
+    @Autowired
+    private IClienteRepositorio clienteRepositorio;
 
     @Autowired
     private RolService rolService;
@@ -39,116 +49,79 @@ public class UsuarioService {
     private AuthenticationManager authenticationManager;
 
 
-    // =========================================================
-    // INICIO DE SESIÓN
-    // =========================================================
-
     public UsuarioToken login(UsuarioLogin loginRequest) {
+
+        String identificador = loginRequest.getIdentificador().trim();
 
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        loginRequest.getEmail(),
+                        identificador,
                         loginRequest.getPassword()
                 )
         );
 
-        Usuario usuario = userRepository
-                .findByLogin(loginRequest.getEmail())
+        Usuario usuario = userRepository.findByLoginIgnoreCase(identificador)
+                .or(() -> userRepository.findByEmailIgnoreCase(identificador))
                 .orElseThrow();
 
-        String token = jwtService.getToken(usuario);
-
         return UsuarioToken.builder()
-                .token(token)
+                .token(jwtService.getToken(usuario))
                 .tipoToken("Bearer")
-                .email(usuario.getLogin())
+                .email(usuario.getEmail())
                 .build();
     }
-
-
-    // =========================================================
-    // REGISTRO DE USUARIO
-    // =========================================================
 
     @Transactional
     public UsuarioToken registro(UsuarioRegistro registroRequest) {
 
-        // Evita registrar dos usuarios con el mismo correo.
-        if (userRepository.findByLogin(registroRequest.getEmail()).isPresent()) {
+        String username = registroRequest.getUsername().trim();
+        String email = registroRequest.getEmail().trim().toLowerCase();
+
+        // Evitar duplicados y conflictos entre UserName y Email.
+        if (userRepository.existeConflictoDeIdentificadores(username, email)) {
             throw new DataIntegrityViolationException(
-                    "El correo ya está registrado"
+                    "El nombre de usuario o el correo electrónico ya está registrado"
             );
         }
 
+        // El registro público siempre utiliza el rol Cliente.
+        Rol rol = rolService.obtenerRolCliente();
 
-        // -----------------------------------------------------
-        // 1. Crear primero el registro de la persona
-        // -----------------------------------------------------
-
+        // Crear los datos personales.
         Persona persona = Persona.builder()
-                .nombre(registroRequest.getNombre())
-                .apellido(registroRequest.getApellido())
-                .direccion(registroRequest.getDireccion())
+                .nombre(registroRequest.getNombre().trim())
+                .apellido(registroRequest.getApellido().trim())
+                .direccion(registroRequest.getDireccion().trim())
                 .dui(registroRequest.getDui())
-                .telefono(registroRequest.getTelefono())
+                .telefono(registroRequest.getTelefono().trim())
                 .fechaCreacion(LocalDateTime.now())
-                .idEstado(1)
+                .idEstado(ESTADO_PERSONA_ACTIVO)
                 .build();
 
-        /*
-         * Al guardar la persona, MySQL genera automáticamente
-         * el PersonId que luego será utilizado por Users.
-         */
-        Persona personaGuardada =
-                personaRepositorio.save(persona);
+        Persona personaGuardada = personaRepositorio.save(persona);
 
+        // Crear la ficha de cliente asociada a la persona.
+        Cliente cliente = new Cliente();
+        cliente.setIdPersona(personaGuardada.getIdPersona());
+        clienteRepositorio.save(cliente);
 
-        // -----------------------------------------------------
-        // 2. Crear el usuario asociado a la persona
-        // -----------------------------------------------------
-
+        // Crear la cuenta del usuario.
         Usuario usuario = Usuario.builder()
-
-                // Por ahora el correo también será el UserName.
-                .login(registroRequest.getEmail())
-
-                .email(registroRequest.getEmail())
-
-                // La contraseña nunca se guarda directamente.
-                .clave(
-                        passwordEncoder.encode(
-                                registroRequest.getPassword()
-                        )
-                )
-
+                .login(username)
+                .email(email)
+                .clave(passwordEncoder.encode(registroRequest.getPassword()))
                 .fechaCreacion(LocalDateTime.now())
-
-                .rol(
-                        rolService.obtenerPorId(
-                                registroRequest.getRolId()
-                        )
-                )
-
-                // Se relaciona con el PersonId recién generado.
+                .rol(rol)
                 .idPersona(personaGuardada.getIdPersona())
-
-                .idEstado(1)
-
+                .idEstado(ESTADO_USUARIO_ACTIVO)
                 .build();
 
-
-        Usuario usuarioGuardado =
-                userRepository.save(usuario);
-
-
-        // -----------------------------------------------------
-        // 3. Generar JWT para el usuario registrado
-        // -----------------------------------------------------
+        Usuario usuarioGuardado = userRepository.save(usuario);
 
         return UsuarioToken.builder()
                 .token(jwtService.getToken(usuarioGuardado))
                 .tipoToken("Bearer")
-                .email(usuarioGuardado.getLogin())
+                .email(usuarioGuardado.getEmail())
                 .build();
     }
 }

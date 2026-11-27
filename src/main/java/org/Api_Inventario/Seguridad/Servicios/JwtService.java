@@ -1,8 +1,8 @@
+
 package org.Api_Inventario.Seguridad.Servicios;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.Api_Inventario.Seguridad.Modelos.Usuario;
@@ -10,8 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
-import java.security.Key;
-import java.util.ArrayList;
+import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -19,62 +18,96 @@ import java.util.function.Function;
 
 @Service
 public class JwtService {
+
     @Value("${security.jwt.secret-key}")
-    private String SECRET_KEY;
+    private String secretKey;
+
+    private static final long DURACION_TOKEN =
+            8L * 60 * 60 * 1000;
 
     public String getToken(Usuario usuario) {
-        List<String> rol = new ArrayList<>();
-        rol.add(usuario.getRol().getNombre());
 
         HashMap<String, Object> extraClaims = new HashMap<>();
-        extraClaims.put("rol", rol);
-        return  generarToken(extraClaims, usuario);
+
+        extraClaims.put(
+                "rol",
+                List.of(usuario.getRol().getNombre())
+        );
+
+        return generarToken(extraClaims, usuario);
     }
 
-    private String generarToken(HashMap<String, Object> extraClaims, UserDetails usuario) {
-        return Jwts
-                .builder()
-                .setClaims(extraClaims)
-                .setSubject(usuario.getUsername())
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60))
-                .signWith(getKey(), SignatureAlgorithm.HS256)
+    private String generarToken(
+            HashMap<String, Object> extraClaims,
+            UserDetails usuario) {
+
+        Date fechaActual = new Date();
+
+        Date fechaExpiracion = new Date(
+                fechaActual.getTime() + DURACION_TOKEN
+        );
+
+        return Jwts.builder()
+                .claims(extraClaims)
+                .subject(usuario.getUsername())
+                .issuedAt(fechaActual)
+                .expiration(fechaExpiracion)
+                .signWith(getKey())
                 .compact();
     }
 
-    private Key getKey(){
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
+    private SecretKey getKey() {
+
+        byte[] keyBytes =
+                Decoders.BASE64.decode(secretKey);
+
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
+    private Claims getAllClaims(String token) {
+
+        return Jwts.parser()
+                .verifyWith(getKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+
     public String getUsernameFromToken(String token) {
+
         return getClaim(token, Claims::getSubject);
     }
 
-    public boolean isTokenValid(String token, UserDetails userDetails) {
-        final String login = getUsernameFromToken(token);
-        return (login.equals(userDetails.getUsername()) && !isTokenExpired(token));
+    public boolean isTokenValid(
+            String token,
+            UserDetails userDetails) {
+
+        if (userDetails == null || !userDetails.isEnabled()) {
+            return false;
+        }
+
+        String login = getUsernameFromToken(token);
+
+        return login != null
+                && login.equals(userDetails.getUsername())
+                && !isTokenExpired(token);
     }
 
-    private Claims getAllClaims(String token){
-        return Jwts
-                .parser()
-                .setSigningKey(getKey())
-                .build()
-                .parseClaimsJws(token)
-                .getBody();
-    }
+    public <T> T getClaim(
+            String token,
+            Function<Claims, T> claimsResolver) {
 
-    public <T> T getClaim(String token, Function<Claims, T> claimsResolver){
-        final Claims claims = getAllClaims(token);
+        Claims claims = getAllClaims(token);
+
         return claimsResolver.apply(claims);
     }
 
-    private Date getExpiration(String token){
-        return getClaim(token, Claims::getExpiration);
-    }
+    private boolean isTokenExpired(String token) {
 
-    private boolean isTokenExpired(String token){
-        return getExpiration(token).before(new Date());
+        Date expiration =
+                getClaim(token, Claims::getExpiration);
+
+        return expiration == null
+                || expiration.before(new Date());
     }
 }

@@ -1,3 +1,4 @@
+
 package org.Api_Inventario.Seguridad.Configuracion;
 
 import org.Api_Inventario.Seguridad.Repositorio.UsuarioRepositorio;
@@ -15,30 +16,45 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Configuration
 public class ApplicationConfig {
+
     @Autowired
     private UsuarioRepositorio usuarioRepository;
 
     @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+    public AuthenticationManager authenticationManager(
+            AuthenticationConfiguration config
+    ) throws Exception {
         return config.getAuthenticationManager();
     }
 
     @Bean
-    public AuthenticationProvider authenticationProvider(){
+    public AuthenticationProvider authenticationProvider() {
+        DaoAuthenticationProvider provider =
+                new DaoAuthenticationProvider(passwordEncoder());
 
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(passwordEncoder());
         provider.setUserDetailsService(userDetailsService());
+
         return provider;
     }
 
     @Bean
-    public PasswordEncoder passwordEncoder(){
+    public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
     @Bean
-    public UserDetailsService userDetailsService(){
-        return username -> usuarioRepository.findByLogin(username)
-                .orElseThrow(() -> new UsernameNotFoundException("El usuario no fue encontrado"));
+    public UserDetailsService userDetailsService() {
+        return identificador -> {
+
+            String valor = identificador.trim();
+
+            return usuarioRepository.findByLoginIgnoreCase(valor)
+                    .or(() -> usuarioRepository.findByEmailIgnoreCase(valor))
+                    .orElseThrow(() ->
+                            new UsernameNotFoundException(
+                                    "El usuario no fue encontrado"
+                            )
+                    );
+        };
     }
 }

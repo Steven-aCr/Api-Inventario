@@ -1,9 +1,12 @@
+
 package org.Api_Inventario.Seguridad.Modelos;
 
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
@@ -30,4 +33,8 @@ public class Rol {
 
     @Column(name = "StatusId", nullable = false)
     private Integer idEstado;
+
+    @Builder.Default
+    @OneToMany(mappedBy = "rol", fetch = FetchType.EAGER)
+    private List<RolPermission> permisosAsignados = new ArrayList<>();
 }

@@ -2,7 +2,6 @@ package org.Api_Inventario.Seguridad.Modelos;
 
 import jakarta.persistence.*;
 import lombok.*;
-
 import java.time.LocalDateTime;
 
 @Getter
@@ -13,22 +12,21 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Table(name = "Person")
 public class Persona {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "PersonId")
     private Integer idPersona;
 
-    @Column(name = "FirstName", nullable = false, length = 100)
+    @Column(name = "FirstName", nullable = false, length = 50)
     private String nombre;
 
-    @Column(name = "LastName", nullable = false, length = 100)
+    @Column(name = "LastName", nullable = false, length = 50)
     private String apellido;
 
-    @Column(name = "Adress", length = 250)
+    @Column(name = "Adress", nullable = false, length = 255)
     private String direccion;
 
-    @Column(name = "PhoneNumber", length = 20)
+    @Column(name = "PhoneNumber", nullable = false, length = 20)
     private String telefono;
 
     @Column(name = "Dui", length = 10)
@@ -40,11 +38,8 @@ public class Persona {
     @Column(name = "StatusId", nullable = false)
     private Integer idEstado;
 
-    // La fecha se genera desde la API y no se recibe desde el cliente.
     @PrePersist
     public void asignarFechaCreacion() {
-        if (fechaCreacion == null) {
-            fechaCreacion = LocalDateTime.now();
-        }
+        if (fechaCreacion == null) fechaCreacion = LocalDateTime.now();
     }
 }

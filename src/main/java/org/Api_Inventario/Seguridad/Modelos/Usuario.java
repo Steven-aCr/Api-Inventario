@@ -7,8 +7,10 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
 @Getter
 @Setter
@@ -25,6 +27,9 @@ import java.util.List;
         }
 )
 public class Usuario implements UserDetails {
+
+    private static final Integer ESTADO_USUARIO_ACTIVO = 3;
+    private static final Integer ESTADO_ROL_ACTIVO = 1;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -49,17 +54,10 @@ public class Usuario implements UserDetails {
     @Column(name = "TempPasswordExpiry")
     private LocalDateTime expiracionClaveTemporal;
 
-    /*
-     * Se mantiene la relación con Rol porque Spring Security
-     * necesita conocer el rol del usuario autenticado.
-     */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "RolId", nullable = false)
     private Rol rol;
 
-    /*
-     * Se captura el IdPersona en transaccion.
-     */
     @Column(name = "PersonId", nullable = false)
     private Integer idPersona;
 
@@ -69,12 +67,42 @@ public class Usuario implements UserDetails {
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
 
-        // Spring Security trabaja con el prefijo ROLE_ al utilizar hasRole().
-        return List.of(
-                new SimpleGrantedAuthority(
-                        "ROLE_" + rol.getNombre().toUpperCase()
+        List<GrantedAuthority> authorities = new ArrayList<>();
+
+        if (rol != null && rol.getNombre() != null) {
+            authorities.add(
+                    new SimpleGrantedAuthority(
+                            "ROLE_" + rol.getNombre()
+                                    .trim()
+                                    .toUpperCase(Locale.ROOT)
+                    )
+            );
+        }
+
+        if (rol != null && rol.getPermisosAsignados() != null) {
+
+            rol.getPermisosAsignados().forEach(asignacion -> {
+
+                if (Boolean.TRUE.equals(asignacion.getActivo())
+                        && asignacion.getPermiso() != null
+                        && Boolean.TRUE.equals(
+                        asignacion.getPermiso().getActivo()
                 )
-        );
+                        && asignacion.getPermiso().getNombre() != null) {
+
+                    authorities.add(
+                            new SimpleGrantedAuthority(
+                                    asignacion.getPermiso()
+                                            .getNombre()
+                                            .trim()
+                                            .toUpperCase(Locale.ROOT)
+                            )
+                    );
+                }
+            });
+        }
+
+        return authorities;
     }
 
     @Override
@@ -102,8 +130,18 @@ public class Usuario implements UserDetails {
         return true;
     }
 
+    /**
+     * La cuenta solo puede autenticarse si tanto el usuario como su rol
+     * permanecen activos. El filtro JWT vuelve a cargar el usuario desde
+     * la base de datos en cada solicitud, por lo que desactivar un rol
+     * invalida también los tokens que ya se habían emitido.
+     */
     @Override
     public boolean isEnabled() {
-        return true;
+        return idEstado != null
+                && ESTADO_USUARIO_ACTIVO.equals(idEstado)
+                && rol != null
+                && rol.getIdEstado() != null
+                && ESTADO_ROL_ACTIVO.equals(rol.getIdEstado());
     }
 }
