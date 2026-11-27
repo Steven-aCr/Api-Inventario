@@ -5,12 +5,13 @@ import org.Api_Inventario.Seguridad.Modelos.Usuario;
 import org.Api_Inventario.Servicios.Interfaces.IMovimientoInventarioServicios;
 import org.Api_Inventario.dtos.MovimientoInventario.MovimientoInventarioGuardar;
 import org.Api_Inventario.dtos.MovimientoInventario.MovimientoInventarioSalida;
+import org.Api_Inventario.dtos.Paginacion.PaginaRespuesta;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.Page;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/movimientos-inventario")
@@ -25,12 +26,13 @@ public class MovimientoInventarioControlador {
     }
 
     @GetMapping
-    public ResponseEntity<List<MovimientoInventarioSalida>>
-    obtenerTodos() {
+    public ResponseEntity<PaginaRespuesta<MovimientoInventarioSalida>>
+    obtenerTodos(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
 
-        return ResponseEntity.ok(
-                movimientoServicios.obtenerTodos()
-        );
+        Page<MovimientoInventarioSalida> resultado = movimientoServicios.obtenerTodos(page, size);
+        return ResponseEntity.ok(PaginaRespuesta.desde(resultado));
     }
 
     @GetMapping("/{id}")
@@ -45,14 +47,15 @@ public class MovimientoInventarioControlador {
     }
 
     @GetMapping("/inventario/{idInventario}")
-    public ResponseEntity<List<MovimientoInventarioSalida>>
+    public ResponseEntity<PaginaRespuesta<MovimientoInventarioSalida>>
     obtenerPorInventario(
-            @PathVariable Integer idInventario) {
+            @PathVariable Integer idInventario,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
 
-        return ResponseEntity.ok(
-                movimientoServicios
-                        .obtenerPorInventario(idInventario)
-        );
+        Page<MovimientoInventarioSalida> resultado = movimientoServicios
+                .obtenerPorInventario(idInventario, page, size);
+        return ResponseEntity.ok(PaginaRespuesta.desde(resultado));
     }
 
     @PostMapping

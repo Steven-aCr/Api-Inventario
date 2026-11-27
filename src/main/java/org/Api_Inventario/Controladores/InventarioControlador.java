@@ -1,15 +1,18 @@
+
 package org.Api_Inventario.Controladores;
 
 import jakarta.validation.Valid;
+import org.Api_Inventario.Seguridad.Modelos.Usuario;
 import org.Api_Inventario.Servicios.Interfaces.IInventarioServicios;
 import org.Api_Inventario.dtos.Inventario.InventarioGuardar;
 import org.Api_Inventario.dtos.Inventario.InventarioModificar;
 import org.Api_Inventario.dtos.Inventario.InventarioSalida;
+import org.Api_Inventario.dtos.Paginacion.PaginaRespuesta;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/inventario")
@@ -24,10 +27,15 @@ public class InventarioControlador {
     }
 
     @GetMapping
-    public ResponseEntity<List<InventarioSalida>> obtenerTodos() {
+    public ResponseEntity<PaginaRespuesta<InventarioSalida>> obtenerTodos(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Page<InventarioSalida> resultado =
+                inventarioServicios.obtenerTodos(page, size);
 
         return ResponseEntity.ok(
-                inventarioServicios.obtenerTodos()
+                PaginaRespuesta.desde(resultado)
         );
     }
 
@@ -39,15 +47,20 @@ public class InventarioControlador {
                 .obtenerPorProducto(idProducto)
                 .map(ResponseEntity::ok)
                 .orElseGet(() ->
-                        ResponseEntity.notFound().build());
+                        ResponseEntity.notFound().build()
+                );
     }
 
     @PostMapping
     public ResponseEntity<InventarioSalida> guardar(
-            @Valid @RequestBody InventarioGuardar dto) {
+            @Valid @RequestBody InventarioGuardar dto,
+            @AuthenticationPrincipal Usuario usuario) {
 
         InventarioSalida respuesta =
-                inventarioServicios.guardar(dto);
+                inventarioServicios.guardar(
+                        dto,
+                        usuario.getIdUsuario()
+                );
 
         return new ResponseEntity<>(
                 respuesta,

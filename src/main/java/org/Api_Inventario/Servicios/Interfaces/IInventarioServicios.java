@@ -1,19 +1,24 @@
+
 package org.Api_Inventario.Servicios.Interfaces;
 
 import org.Api_Inventario.dtos.Inventario.InventarioGuardar;
 import org.Api_Inventario.dtos.Inventario.InventarioModificar;
 import org.Api_Inventario.dtos.Inventario.InventarioSalida;
 
-import java.util.List;
+import org.springframework.data.domain.Page;
+
 import java.util.Optional;
 
 public interface IInventarioServicios {
 
-    List<InventarioSalida> obtenerTodos();
+    Page<InventarioSalida> obtenerTodos(int page, int size);
 
     Optional<InventarioSalida> obtenerPorProducto(Integer idProducto);
 
-    InventarioSalida guardar(InventarioGuardar dto);
+    InventarioSalida guardar(
+            InventarioGuardar dto,
+            Integer idUsuario
+    );
 
     InventarioSalida modificar(InventarioModificar dto);
 }

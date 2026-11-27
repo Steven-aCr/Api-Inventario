@@ -1,3 +1,4 @@
+
 package org.Api_Inventario.Modelos;
 
 import jakarta.persistence.*;
@@ -44,14 +45,21 @@ public class MovimientoInventario {
     private Integer idInventario;
 
     /*
-     * Este ID proviene del sistema de C#.
-     * No se necesita tener DetalleDocumento como entidad en esta API.
+     * Identificador del detalle del documento.
      * Puede ser null para movimientos manuales.
      */
     @Column(name = "DocumentDetailId")
     private Integer idDetalleDocumento;
 
-    // La fecha se genera desde la API y no se recibe desde el cliente.
+    /*
+     * Identificador del movimiento original que este
+     * movimiento está revirtiendo.
+     *
+     * Null para movimientos originales y manuales.
+     */
+    @Column(name = "ReversedMovementId")
+    private Integer idMovimientoOriginalRevertido;
+
     @PrePersist
     public void asignarFechaCreacion() {
         if (fechaCreacion == null) {
