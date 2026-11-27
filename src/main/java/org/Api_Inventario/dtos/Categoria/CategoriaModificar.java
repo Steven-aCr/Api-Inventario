@@ -1,9 +1,7 @@
+
 package org.Api_Inventario.dtos.Categoria;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 
 public record CategoriaModificar(
 
@@ -26,7 +24,8 @@ public record CategoriaModificar(
         String descripcion,
 
         @NotNull(message = "El idEstado es obligatorio.")
-        @Positive(message = "El idEstado debe ser mayor a 0.")
+        @Min(value = 1, message = "El estado mínimo es 1.")
+        @Max(value = 2, message = "El estado máximo es 2.")
         Integer idEstado
 
 ) {

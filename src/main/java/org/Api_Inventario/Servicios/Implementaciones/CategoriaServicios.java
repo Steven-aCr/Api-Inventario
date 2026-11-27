@@ -1,3 +1,4 @@
+
 package org.Api_Inventario.Servicios.Implementaciones;
 
 import org.Api_Inventario.Modelos.Categoria;
@@ -6,15 +7,21 @@ import org.Api_Inventario.Servicios.Interfaces.ICategoriaServicios;
 import org.Api_Inventario.dtos.Categoria.CategoriaGuardar;
 import org.Api_Inventario.dtos.Categoria.CategoriaModificar;
 import org.Api_Inventario.dtos.Categoria.CategoriaSalida;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.Api_Inventario.dtos.Paginacion.PaginacionUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 public class CategoriaServicios implements ICategoriaServicios {
+
+    private static final int ACTIVO = 1;
+    private static final int INACTIVO = 2;
 
     private final ICategoriaRepositorios categoriaRepositorio;
 
@@ -25,15 +32,35 @@ public class CategoriaServicios implements ICategoriaServicios {
     }
 
     @Override
-    public List<CategoriaSalida> obtenerTodas() {
+    @Transactional(readOnly = true)
+    public Page<CategoriaSalida> obtenerTodas(int page, int size) {
 
-        return categoriaRepositorio.findAll()
-                .stream()
-                .map(this::convertirADto)
-                .collect(Collectors.toList());
+        Pageable pageable = PaginacionUtil.crear(
+                page,
+                size,
+                Sort.by(Sort.Direction.ASC, "idCategoria")
+        );
+
+        return categoriaRepositorio.findAll(pageable)
+                .map(this::convertirADto);
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Page<CategoriaSalida> obtenerActivas(int page, int size) {
+
+        Pageable pageable = PaginacionUtil.crear(
+                page,
+                size,
+                Sort.by(Sort.Direction.ASC, "idCategoria")
+        );
+
+        return categoriaRepositorio.findByIdEstado(ACTIVO, pageable)
+                .map(this::convertirADto);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<CategoriaSalida> obtenerPorId(Integer id) {
 
         return categoriaRepositorio.findById(id)
@@ -42,11 +69,12 @@ public class CategoriaServicios implements ICategoriaServicios {
 
     @Override
     @Transactional
-    public CategoriaSalida guardar(CategoriaGuardar dto,
-                                   Integer idUsuario) {
+    public CategoriaSalida guardar(
+            CategoriaGuardar dto,
+            Integer idUsuario) {
 
-        // El nombre de la categoría debe ser único.
         if (categoriaRepositorio.existsByNombre(dto.nombre())) {
+
             throw new IllegalArgumentException(
                     "Ya existe una categoría con el mismo nombre."
             );
@@ -56,13 +84,11 @@ public class CategoriaServicios implements ICategoriaServicios {
 
         categoria.setNombre(dto.nombre());
         categoria.setDescripcion(dto.descripcion());
-        //Estado "Activo" por defecto.
-        categoria.setIdEstado(1);
-        //Se asigna el usuario logueado
+
+        categoria.setIdEstado(ACTIVO);
         categoria.setCreadoPorUsuario(idUsuario);
 
-        Categoria guardada =
-                categoriaRepositorio.save(categoria);
+        Categoria guardada = categoriaRepositorio.save(categoria);
 
         return convertirADto(guardada);
     }
@@ -70,6 +96,8 @@ public class CategoriaServicios implements ICategoriaServicios {
     @Override
     @Transactional
     public CategoriaSalida modificar(CategoriaModificar dto) {
+
+        validarEstado(dto.idEstado());
 
         Categoria categoria = categoriaRepositorio
                 .findById(dto.idCategoria())
@@ -79,11 +107,9 @@ public class CategoriaServicios implements ICategoriaServicios {
                         )
                 );
 
-        // Evita que otra categoría utilice el mismo nombre.
-        if (categoriaRepositorio
-                .existsByNombreAndIdCategoriaNot(
-                        dto.nombre(),
-                        dto.idCategoria())) {
+        if (categoriaRepositorio.existsByNombreAndIdCategoriaNot(
+                dto.nombre(),
+                dto.idCategoria())) {
 
             throw new IllegalArgumentException(
                     "Ya existe otra categoría con el mismo nombre."
@@ -93,17 +119,10 @@ public class CategoriaServicios implements ICategoriaServicios {
         categoria.setNombre(dto.nombre());
         categoria.setDescripcion(dto.descripcion());
 
-        // El estado sí puede cambiar para permitir activar
-        // o desactivar la categoría.
         categoria.setIdEstado(dto.idEstado());
 
-        /*
-         * creadoPorUsuario no se modifica porque representa
-         * al usuario que creó originalmente el registro.
-         */
-
-        Categoria modificada =
-                categoriaRepositorio.save(categoria);
+        // No se modifica creadoPorUsuario.
+        Categoria modificada = categoriaRepositorio.save(categoria);
 
         return convertirADto(modificada);
     }
@@ -112,16 +131,29 @@ public class CategoriaServicios implements ICategoriaServicios {
     @Transactional
     public void eliminar(Integer id) {
 
-        if (!categoriaRepositorio.existsById(id)) {
-            throw new IllegalArgumentException(
-                    "La categoría no existe."
-            );
-        }
+        Categoria categoria = categoriaRepositorio.findById(id)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "La categoría no existe."
+                        )
+                );
 
-        categoriaRepositorio.deleteById(id);
+        // Desactivación lógica: se conserva el registro.
+        categoria.setIdEstado(INACTIVO);
+
+        categoriaRepositorio.save(categoria);
     }
 
-    // Convierte la entidad de BD al DTO que será enviado al cliente.
+    private void validarEstado(Integer estado) {
+
+        if (estado != ACTIVO && estado != INACTIVO) {
+
+            throw new IllegalArgumentException(
+                    "El estado de la categoría debe ser 1 (activo) o 2 (inactivo)."
+            );
+        }
+    }
+
     private CategoriaSalida convertirADto(Categoria entidad) {
 
         return new CategoriaSalida(

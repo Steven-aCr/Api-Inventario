@@ -1,15 +1,18 @@
+
 package org.Api_Inventario.Servicios.Interfaces;
 
 import org.Api_Inventario.dtos.Categoria.CategoriaGuardar;
 import org.Api_Inventario.dtos.Categoria.CategoriaModificar;
 import org.Api_Inventario.dtos.Categoria.CategoriaSalida;
+import org.springframework.data.domain.Page;
 
-import java.util.List;
 import java.util.Optional;
 
 public interface ICategoriaServicios {
 
-    List<CategoriaSalida> obtenerTodas();
+    Page<CategoriaSalida> obtenerTodas(int page, int size);
+
+    Page<CategoriaSalida> obtenerActivas(int page, int size);
 
     Optional<CategoriaSalida> obtenerPorId(Integer id);
 

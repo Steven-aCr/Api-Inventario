@@ -1,17 +1,18 @@
+
 package org.Api_Inventario.Controladores;
 
 import jakarta.validation.Valid;
 import org.Api_Inventario.Seguridad.Modelos.Usuario;
 import org.Api_Inventario.Servicios.Interfaces.IProductoServicios;
+import org.Api_Inventario.dtos.Paginacion.PaginaRespuesta;
 import org.Api_Inventario.dtos.Producto.ProductoGuardar;
 import org.Api_Inventario.dtos.Producto.ProductoModificar;
 import org.Api_Inventario.dtos.Producto.ProductoSalida;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/productos")
@@ -24,20 +25,43 @@ public class ProductoControlador {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProductoSalida>> obtenerTodos() {
-        return ResponseEntity.ok(productoServicios.obtenerTodos());
+    public ResponseEntity<PaginaRespuesta<ProductoSalida>> obtenerTodos(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Page<ProductoSalida> resultado =
+                productoServicios.obtenerTodos(page, size);
+
+        return ResponseEntity.ok(
+                PaginaRespuesta.desde(resultado)
+        );
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProductoSalida> obtenerPorId(@PathVariable Integer id) {
+    public ResponseEntity<ProductoSalida> obtenerPorId(
+            @PathVariable Integer id) {
+
         return productoServicios.obtenerPorId(id)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @GetMapping("/categoria/{idCategoria}")
-    public ResponseEntity<List<ProductoSalida>> obtenerPorCategoria(@PathVariable Integer idCategoria) {
-        return ResponseEntity.ok(productoServicios.obtenerPorCategoria(idCategoria));
+    public ResponseEntity<PaginaRespuesta<ProductoSalida>> obtenerPorCategoria(
+            @PathVariable Integer idCategoria,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Page<ProductoSalida> resultado =
+                productoServicios.obtenerPorCategoria(
+                        idCategoria,
+                        page,
+                        size
+                );
+
+        return ResponseEntity.ok(
+                PaginaRespuesta.desde(resultado)
+        );
     }
 
     @PostMapping
@@ -58,7 +82,11 @@ public class ProductoControlador {
     }
 
     @PutMapping
-    public ResponseEntity<ProductoSalida> modificar(@Valid @RequestBody ProductoModificar dto) {
-        return ResponseEntity.ok(productoServicios.modificar(dto));
+    public ResponseEntity<ProductoSalida> modificar(
+            @Valid @RequestBody ProductoModificar dto) {
+
+        return ResponseEntity.ok(
+                productoServicios.modificar(dto)
+        );
     }
 }

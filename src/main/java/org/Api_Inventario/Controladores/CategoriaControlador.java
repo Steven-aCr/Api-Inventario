@@ -1,3 +1,4 @@
+
 package org.Api_Inventario.Controladores;
 
 import jakarta.validation.Valid;
@@ -6,12 +7,12 @@ import org.Api_Inventario.Servicios.Interfaces.ICategoriaServicios;
 import org.Api_Inventario.dtos.Categoria.CategoriaGuardar;
 import org.Api_Inventario.dtos.Categoria.CategoriaModificar;
 import org.Api_Inventario.dtos.Categoria.CategoriaSalida;
+import org.Api_Inventario.dtos.Paginacion.PaginaRespuesta;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/categorias")
@@ -25,12 +26,31 @@ public class CategoriaControlador {
         this.categoriaServicios = categoriaServicios;
     }
 
-    // Obtiene todas las categorías registradas.
+    // Obtiene todas las categorías registradas con paginación.
     @GetMapping
-    public ResponseEntity<List<CategoriaSalida>> obtenerTodas() {
+    public ResponseEntity<PaginaRespuesta<CategoriaSalida>> obtenerTodas(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Page<CategoriaSalida> resultado =
+                categoriaServicios.obtenerTodas(page, size);
 
         return ResponseEntity.ok(
-                categoriaServicios.obtenerTodas()
+                PaginaRespuesta.desde(resultado)
+        );
+    }
+
+    // Obtiene únicamente las categorías activas con paginación.
+    @GetMapping("/activas")
+    public ResponseEntity<PaginaRespuesta<CategoriaSalida>> obtenerActivas(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Page<CategoriaSalida> resultado =
+                categoriaServicios.obtenerActivas(page, size);
+
+        return ResponseEntity.ok(
+                PaginaRespuesta.desde(resultado)
         );
     }
 
@@ -52,7 +72,8 @@ public class CategoriaControlador {
             @AuthenticationPrincipal Usuario usuario) {
 
         CategoriaSalida respuesta =
-                categoriaServicios.guardar(dto,
+                categoriaServicios.guardar(
+                        dto,
                         usuario.getIdUsuario()
                 );
 
@@ -72,8 +93,7 @@ public class CategoriaControlador {
         );
     }
 
-    // Eliminación física. Para uso normal es preferible
-    // desactivar la categoría modificando su estado.
+    // Desactivación lógica.
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(
             @PathVariable Integer id) {
