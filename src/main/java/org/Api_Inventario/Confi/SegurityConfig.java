@@ -1,3 +1,4 @@
+
 package org.Api_Inventario.Confi;
 
 import org.Api_Inventario.Seguridad.Configuracion.JwtAuthenticationFilter;
@@ -32,7 +33,8 @@ public class SegurityConfig {
     @Autowired
     private AuthenticationProvider authProvider;
 
-    @Value("${app.cors.allowed-origins:http://localhost:4200,http://localhost:3000}")
+    // Orígenes permitidos para consumir la API
+    @Value("${app.cors.allowed-origins:http://localhost:4200,http://localhost:3000,https://localhost:7287,http://localhost:5038}")
     private String allowedOrigins;
 
     @Bean
@@ -40,16 +42,21 @@ public class SegurityConfig {
             HttpSecurity httpSecurity) throws Exception {
 
         return httpSecurity
+
+                // Configuración CORS
                 .cors(cors ->
                         cors.configurationSource(corsConfigurationSource())
                 )
+
+                // API REST sin sesiones CSRF
                 .csrf(AbstractHttpConfigurer::disable)
 
                 .authorizeHttpRequests(auth -> auth
 
-                        // CORS y documentación
+                        // Solicitudes preflight CORS
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
+                        // Documentación
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
@@ -64,7 +71,7 @@ public class SegurityConfig {
                                 "/api/auth/registro"
                         ).permitAll()
 
-                        // Catálogo público: productos y categorías
+                        // Consulta pública de productos y categorías
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/categorias",
@@ -131,7 +138,7 @@ public class SegurityConfig {
                                 "/api/movimientos-inventario/**"
                         ).hasRole("ADMINISTRADOR")
 
-                        // Administración de clientes y proveedores
+                        // Clientes y proveedores
                         .requestMatchers(
                                 "/api/clientes",
                                 "/api/clientes/**",
@@ -139,7 +146,7 @@ public class SegurityConfig {
                                 "/api/proveedores/**"
                         ).hasRole("ADMINISTRADOR")
 
-                        // Administración de usuarios, roles y permisos
+                        // Usuarios, roles y permisos
                         .requestMatchers(
                                 "/api/usuarios",
                                 "/api/usuarios/**",
@@ -159,6 +166,7 @@ public class SegurityConfig {
                         .anyRequest().denyAll()
                 )
 
+                // API sin estado
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
@@ -167,6 +175,7 @@ public class SegurityConfig {
 
                 .authenticationProvider(authProvider)
 
+                // Filtro JWT
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
@@ -177,10 +186,11 @@ public class SegurityConfig {
 
     // Configuración CORS
     @Bean
-    CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource() {
 
         CorsConfiguration configuration = new CorsConfiguration();
 
+        // Leer orígenes permitidos
         List<String> origenes = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
                 .filter(origen -> !origen.isBlank())
@@ -188,6 +198,7 @@ public class SegurityConfig {
 
         configuration.setAllowedOrigins(origenes);
 
+        // Métodos HTTP permitidos
         configuration.setAllowedMethods(
                 Arrays.asList(
                         "GET",
@@ -199,6 +210,7 @@ public class SegurityConfig {
                 )
         );
 
+        // Encabezados permitidos
         configuration.setAllowedHeaders(
                 Arrays.asList(
                         "Authorization",
@@ -207,6 +219,8 @@ public class SegurityConfig {
                 )
         );
 
+        // No utilizamos cookies de autenticación
+        // La autenticación se realiza mediante JWT
         configuration.setAllowCredentials(false);
 
         UrlBasedCorsConfigurationSource source =
