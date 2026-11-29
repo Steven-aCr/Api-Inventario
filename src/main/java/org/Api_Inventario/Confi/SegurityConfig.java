@@ -168,6 +168,12 @@ public class SegurityConfig {
                                 "/api/empleados/**"
                         ).hasRole("ADMINISTRADOR")
 
+                        // Administración de descuentos
+                        .requestMatchers(
+                                "/api/descuentos",
+                                "/api/descuentos/**"
+                        ).hasRole("ADMINISTRADOR")
+
                                 // Documentos: autorización granular
                         .requestMatchers(
                                 "/api/documentos",
