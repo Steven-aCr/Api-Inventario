@@ -156,6 +156,12 @@ public class SegurityConfig {
                                 "/api/roles/**"
                         ).hasRole("ADMINISTRADOR")
 
+                        // Administración de departamentos
+                        .requestMatchers(
+                                "/api/departamentos",
+                                "/api/departamentos/**"
+                        ).hasRole("ADMINISTRADOR")
+
                         // Documentos: autorización granular
                         .requestMatchers(
                                 "/api/documentos",
