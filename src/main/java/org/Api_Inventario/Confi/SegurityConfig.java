@@ -162,7 +162,13 @@ public class SegurityConfig {
                                 "/api/departamentos/**"
                         ).hasRole("ADMINISTRADOR")
 
-                        // Documentos: autorización granular
+                        // Administración de empleados
+                        .requestMatchers(
+                                "/api/empleados",
+                                "/api/empleados/**"
+                        ).hasRole("ADMINISTRADOR")
+
+                                // Documentos: autorización granular
                         .requestMatchers(
                                 "/api/documentos",
                                 "/api/documentos/**"

@@ -1,11 +1,9 @@
 package org.Api_Inventario.Modelos;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+import org.Api_Inventario.Seguridad.Modelos.Persona;
+import org.Api_Inventario.Seguridad.Modelos.Usuario;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -44,4 +42,30 @@ public class Empleado {
 
     @Column(name = "StatusId", nullable = false)
     private Integer idEstado;
+
+    // Relaciones con otras entidades
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "PersonId",
+            insertable = false,
+            updatable = false
+    )
+    private Persona persona;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "DepartmentId",
+            insertable = false,
+            updatable = false
+    )
+    private Departamento departamento;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "UserId",
+            insertable = false,
+            updatable = false
+    )
+    private Usuario usuario;
 }
