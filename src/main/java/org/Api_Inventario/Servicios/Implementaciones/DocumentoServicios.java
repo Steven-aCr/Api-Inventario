@@ -49,8 +49,10 @@ public class DocumentoServicios implements IDocumentoServicios {
     private final IClienteRepositorio clienteRepositorio;
     private final IProveedorRepositorio proveedorRepositorio;
     private final PersonaRepositorio personaRepositorio;
-    private final GestionCapasInventarioServicios
-            gestionCapasInventarioServicios;
+    private final GestionCapasInventarioServicios gestionCapasInventarioServicios;
+
+    private final IDescuentoRepositorio descuentoRepositorio;
+    private final IProductoDescuentoRepositorio productoDescuentoRepositorio;
 
     public DocumentoServicios(
             IDocumentoRepositorio documentoRepositorio,
@@ -62,7 +64,9 @@ public class DocumentoServicios implements IDocumentoServicios {
             IClienteRepositorio clienteRepositorio,
             IProveedorRepositorio proveedorRepositorio,
             PersonaRepositorio personaRepositorio,
-            GestionCapasInventarioServicios gestionCapasInventarioServicios) {
+            GestionCapasInventarioServicios gestionCapasInventarioServicios,
+            IDescuentoRepositorio descuentoRepositorio,
+            IProductoDescuentoRepositorio productoDescuentoRepositorio) {
 
         this.documentoRepositorio = documentoRepositorio;
         this.detalleRepositorio = detalleRepositorio;
@@ -75,6 +79,8 @@ public class DocumentoServicios implements IDocumentoServicios {
         this.personaRepositorio = personaRepositorio;
         this.gestionCapasInventarioServicios =
                 gestionCapasInventarioServicios;
+        this.descuentoRepositorio = descuentoRepositorio;
+        this.productoDescuentoRepositorio = productoDescuentoRepositorio;
     }
 
     @Override
@@ -83,7 +89,8 @@ public class DocumentoServicios implements IDocumentoServicios {
             List<Integer> idsTipoDocumento, int page, int size) {
 
         Pageable pageable = PaginacionUtil.crear(
-                page, size,
+                page,
+                size,
                 Sort.by(Sort.Direction.DESC, "fechaEmision")
                         .and(Sort.by(Sort.Direction.DESC, "idDocumento"))
         );
@@ -241,25 +248,63 @@ public class DocumentoServicios implements IDocumentoServicios {
 
             BigDecimal precio = redondear(entrada.precioUnitario());
 
-            BigDecimal descuento = entrada.montoDescuento() == null
-                    ? CERO
-                    : redondear(entrada.montoDescuento());
-
             BigDecimal impuesto = entrada.porcentajeImpuesto() == null
                     ? CERO
                     : entrada.porcentajeImpuesto()
                     .setScale(2, RoundingMode.HALF_UP);
 
-            validarMontos(
-                    entrada,
-                    precio,
-                    descuento,
-                    impuesto
-            );
+            validarMontos(entrada, precio, impuesto);
 
             BigDecimal bruto = precio.multiply(
                     BigDecimal.valueOf(entrada.cantidad())
-            );
+            ).setScale(2, RoundingMode.HALF_UP);
+
+            /*
+             * El descuento comercial solamente se permite
+             * en documentos de salida (ventas).
+             *
+             * El importe nunca se recibe del frontend:
+             * se calcula utilizando el descuento seleccionado.
+             */
+            Integer idDescuento = null;
+            BigDecimal porcentajeDescuento = CERO;
+            BigDecimal descuento = CERO;
+
+            if (Objects.equals(tipoMovimiento, SALIDA)) {
+
+                if (entrada.idDescuentoSeleccionado() != null) {
+
+                    Descuento descuentoSeleccionado =
+                            validarDescuentoProducto(
+                                    entrada.idProducto(),
+                                    entrada.idDescuentoSeleccionado()
+                            );
+
+                    idDescuento =
+                            descuentoSeleccionado.getIdDescuento();
+
+                    porcentajeDescuento =
+                            descuentoSeleccionado.getPorcentaje()
+                                    .setScale(2, RoundingMode.HALF_UP);
+
+                    descuento = bruto
+                            .multiply(porcentajeDescuento)
+                            .divide(CIEN, 2, RoundingMode.HALF_UP);
+                }
+
+            } else if (entrada.idDescuentoSeleccionado() != null) {
+
+                throw new IllegalArgumentException(
+                        "Los descuentos comerciales solamente "
+                                + "pueden aplicarse en ventas."
+                );
+            }
+
+            if (descuento.compareTo(bruto) > 0) {
+                throw new IllegalArgumentException(
+                        "El descuento no puede superar el importe del producto."
+                );
+            }
 
             BigDecimal subtotal = bruto.subtract(descuento)
                     .setScale(2, RoundingMode.HALF_UP);
@@ -283,6 +328,10 @@ public class DocumentoServicios implements IDocumentoServicios {
             detalle.setIdProducto(entrada.idProducto());
             detalle.setCantidad(entrada.cantidad());
             detalle.setPrecioUnitario(precio);
+
+            detalle.setIdDescuento(idDescuento);
+            detalle.setPorcentajeDescuento(porcentajeDescuento);
+
             detalle.setMontoDescuento(descuento);
             detalle.setSubtotal(subtotal);
             detalle.setPorcentajeImpuesto(impuesto);
@@ -373,6 +422,77 @@ public class DocumentoServicios implements IDocumentoServicios {
                 documentoRepositorio.save(documentoGuardado);
 
         return convertirADto(finalizado);
+    }
+
+    /**
+     * Comprueba que el descuento:
+     * - Exista.
+     * - Esté activo.
+     * - Se encuentre dentro de su periodo de vigencia.
+     * - Esté asignado al producto.
+     * - Tenga activa la asignación.
+     *
+     * Un producto solamente puede utilizar un descuento
+     * por cada detalle de documento.
+     */
+    private Descuento validarDescuentoProducto(
+            Integer idProducto,
+            Integer idDescuento) {
+
+        Descuento descuento = descuentoRepositorio.findById(idDescuento)
+                .orElseThrow(() ->
+                        new EntityNotFoundException(
+                                "El descuento seleccionado no existe."
+                        )
+                );
+
+        if (!Objects.equals(descuento.getIdEstado(), ACTIVO_GENERAL)) {
+            throw new IllegalArgumentException(
+                    "El descuento seleccionado está inactivo."
+            );
+        }
+
+        LocalDateTime ahora = LocalDateTime.now();
+
+        if (descuento.getFechaInicio() == null
+                || descuento.getFechaFin() == null
+                || ahora.isBefore(descuento.getFechaInicio())
+                || ahora.isAfter(descuento.getFechaFin())) {
+
+            throw new IllegalArgumentException(
+                    "El descuento seleccionado no está vigente."
+            );
+        }
+
+        if (descuento.getPorcentaje() == null
+                || descuento.getPorcentaje().compareTo(CERO) <= 0
+                || descuento.getPorcentaje().compareTo(CIEN) > 0) {
+
+            throw new IllegalArgumentException(
+                    "El porcentaje del descuento no es válido."
+            );
+        }
+
+        ProductoDescuento asignacion =
+                productoDescuentoRepositorio
+                        .findByIdProductoAndIdDescuento(
+                                idProducto,
+                                idDescuento
+                        )
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "El descuento seleccionado "
+                                                + "no está asignado a este producto."
+                                )
+                        );
+
+        if (!Boolean.TRUE.equals(asignacion.getActivo())) {
+            throw new IllegalArgumentException(
+                    "La asignación del descuento a este producto está inactiva."
+            );
+        }
+
+        return descuento;
     }
 
     @Override
@@ -835,31 +955,19 @@ public class DocumentoServicios implements IDocumentoServicios {
     private void validarMontos(
             DetalleDocumentoGuardar entrada,
             BigDecimal precio,
-            BigDecimal descuento,
             BigDecimal impuesto) {
 
         if (precio.compareTo(CERO) < 0
-                || descuento.compareTo(CERO) < 0
                 || impuesto.compareTo(CERO) < 0) {
 
             throw new IllegalArgumentException(
-                    "Los precios, descuentos e impuestos no pueden ser negativos."
+                    "Los precios e impuestos no pueden ser negativos."
             );
         }
 
         if (impuesto.compareTo(CIEN) > 0) {
             throw new IllegalArgumentException(
                     "El porcentaje de impuesto no puede superar el 100%."
-            );
-        }
-
-        BigDecimal bruto = precio.multiply(
-                BigDecimal.valueOf(entrada.cantidad())
-        );
-
-        if (descuento.compareTo(bruto) > 0) {
-            throw new IllegalArgumentException(
-                    "El descuento no puede superar el importe del detalle."
             );
         }
 
@@ -938,6 +1046,8 @@ public class DocumentoServicios implements IDocumentoServicios {
                                 detalle.getIdProducto(),
                                 detalle.getCantidad(),
                                 detalle.getPrecioUnitario(),
+                                detalle.getIdDescuento(),
+                                detalle.getPorcentajeDescuento(),
                                 detalle.getMontoDescuento(),
                                 detalle.getSubtotal(),
                                 detalle.getPorcentajeImpuesto(),

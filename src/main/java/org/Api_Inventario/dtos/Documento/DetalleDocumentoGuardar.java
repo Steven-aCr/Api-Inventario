@@ -1,12 +1,6 @@
-
 package org.Api_Inventario.dtos.Documento;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.DecimalMax;
-
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 
 public record DetalleDocumentoGuardar(
@@ -21,19 +15,15 @@ public record DetalleDocumentoGuardar(
 
         @NotNull(message = "El precio unitario es obligatorio.")
         @DecimalMin(value = "0.0", message = "El precio no puede ser negativo.")
-        @Digits(integer = 8, fraction = 2,
-                message = "El precio admite hasta 8 enteros y 2 decimales.")
+        @Digits(integer = 8, fraction = 2)
         BigDecimal precioUnitario,
 
-        @DecimalMin(value = "0.0", message = "El descuento no puede ser negativo.")
-        @Digits(integer = 8, fraction = 2,
-                message = "El descuento admite hasta 8 enteros y 2 decimales.")
-        BigDecimal montoDescuento,
+        @Positive(message = "El descuento seleccionado no es válido.")
+        Integer idDescuentoSeleccionado,
 
         @DecimalMin(value = "0.0", message = "El impuesto no puede ser negativo.")
         @DecimalMax(value = "100.0", message = "El impuesto no puede superar el 100%.")
-        @Digits(integer = 3, fraction = 2,
-                message = "El impuesto admite hasta 3 enteros y 2 decimales.")
+        @Digits(integer = 3, fraction = 2)
         BigDecimal porcentajeImpuesto,
 
         String notas

@@ -1,4 +1,3 @@
-
 package org.Api_Inventario.Modelos;
 
 import jakarta.persistence.*;
@@ -28,6 +27,9 @@ public class DetalleDocumento {
     @Column(name = "ProductId", nullable = false)
     private Integer idProducto;
 
+    @Column(name = "DiscountId")
+    private Integer idDescuento;
+
     @Column(name = "Quantity", nullable = false)
     private Integer cantidad;
 
@@ -36,6 +38,9 @@ public class DetalleDocumento {
 
     @Column(name = "DiscountAmount", nullable = false, precision = 10, scale = 2)
     private BigDecimal montoDescuento;
+
+    @Column(name = "DiscountPercentage", nullable = false, precision = 5, scale = 2)
+    private BigDecimal porcentajeDescuento;
 
     @Column(name = "Subtotal", nullable = false, precision = 10, scale = 2)
     private BigDecimal subtotal;
